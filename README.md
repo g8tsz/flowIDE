@@ -23,11 +23,11 @@
 
 ## What it is
 
-FlowIDE is a desktop code editor in the spirit of Zed: one window with your files, an editor, a terminal and an AI panel. It talks to three assistants:
+FlowIDE is a desktop code editor: one window with your files, an editor, a terminal and an AI panel. It talks to three assistants:
 
 | Assistant | How it connects | What you need |
 |---|---|---|
-| **Claude** | Agent Client Protocol (the same way Zed connects to Claude) | A Claude subscription |
+| **Claude** | Agent Client Protocol with your Claude sign-in | A Claude subscription |
 | **ChatGPT** | Agent Client Protocol through the Codex agent | A ChatGPT subscription |
 | **Local model** | [Ollama](https://ollama.com) on your own PC | Ollama and a downloaded model (free, offline) |
 
@@ -180,4 +180,4 @@ This is an early version (0.1). Works today: editor, terminal, the three assista
 
 [Electron](https://www.electronjs.org) · [Monaco Editor](https://microsoft.github.io/monaco-editor/) · [xterm.js](https://xtermjs.org) · [Tree-sitter](https://tree-sitter.github.io) · [Agent Client Protocol](https://agentclientprotocol.com) · [Ollama](https://ollama.com)
 
-FlowIDE is an independent project. It is not made by or affiliated with Anthropic, OpenAI or Zed Industries.
+FlowIDE is an independent project. It is not made by or affiliated with Anthropic or OpenAI.

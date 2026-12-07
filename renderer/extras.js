@@ -452,7 +452,7 @@ const SET_TABS = {
       const st = await refreshNexus();
       result.textContent = st.ollama ? `Connected. ${st.models.length} model${st.models.length === 1 ? '' : 's'}: ${st.models.slice(0, 6).join(', ') || 'none installed'}` : `No answer from ${d.server || 'http://127.0.0.1:11434'}. Check the address, that the server is running, and that its port is open to this PC.`;
     });
-    // Accounts: the one place to connect Claude and ChatGPT. They run as agents on this PC, like in Zed.
+    // Accounts: the one place to connect Claude and ChatGPT. They run as agents on this PC.
     await refreshAcp();
     pane.append(el('h3', '', 'Accounts'));
     for (const key of Object.keys(SITES)) {
@@ -466,7 +466,7 @@ const SET_TABS = {
         ctl.push(ins);
       } else if (!st.ok) desc = `The ${site.name} agent could not start: ${st.error || 'unknown reason'}.`;
       else if (st.signedIn) {
-        desc = `Signed in${st.email ? ' as ' + st.email : ''}${st.plan ? ', on ' + st.plan : ''}. ${st.sub ? 'This is your paid subscription, not an API key: nothing is billed per token.' : ''} Connected the way Zed does it, through ${st.agent}${st.version ? ' ' + st.version : ''} (${product}'s own sign-in on this PC, which is why there was no login step). It can read and change files in the open project and asks first.`;
+        desc = `Signed in${st.email ? ' as ' + st.email : ''}${st.plan ? ', on ' + st.plan : ''}. ${st.sub ? 'This is your paid subscription, not an API key: nothing is billed per token.' : ''} Connected through ${st.agent}${st.version ? ' ' + st.version : ''} (${product}'s own sign-in on this PC, which is why there was no login step). It can read and change files in the open project and asks first.`;
         const test = el('button', 'ghost small', 'Test');
         test.title = 'Sends one tiny real question and shows the answer';
         test.addEventListener('click', async () => {
@@ -735,7 +735,7 @@ Object.assign(COMMANDS, {
   gitClone: ['GitHub: Download a Repository (clone)…', gitClone],
 });
 
-// ---------- Claude and ChatGPT as connected agents (the way Zed does it) ----------
+// ---------- Claude and ChatGPT as connected agents ----------
 // Each runs as its own program on this PC and is spoken to directly, so no web page is involved.
 state.acp = { claude: null, chatgpt: null };
 state.acpRuns = new Map();

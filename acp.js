@@ -1,4 +1,4 @@
-// Claude and ChatGPT the way Zed connects to them: each runs as its own agent program (Zed's open-source
+// Claude and ChatGPT as connected agents: each runs as its own agent program (the open-source
 // adapters for Claude Code and Codex) and this file talks to it over the Agent Client Protocol, which is
 // JSON messages on the program's input and output. No web page is driven, so there is nothing for a
 // site's bot check to block, and you sign in once with the agent's own login.
