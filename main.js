@@ -231,9 +231,11 @@ function gitNet(cwd, args) {
   return new Promise((resolve) => execFile(gitExe(), ['-c', 'core.longpaths=true', ...args], { cwd, maxBuffer: 30e6, windowsHide: true, timeout: 180000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (err, stdout, stderr) =>
     resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
 }
+// The sign-in must be allowed to open a window or the browser, even if FlowIDE was started from a tool that switched prompts off.
+function signInEnv() { const e = { ...process.env, GCM_INTERACTIVE: 'always' }; delete e.GIT_TERMINAL_PROMPT; delete e.GIT_ASKPASS; return e; }
 function registerGit() {
   // GitHub sign-in is handled by Git's own credential manager: it opens the browser, and this app never sees a password.
-  const gcm = (args, timeout) => new Promise((resolve) => execFile(gitExe(), ['credential-manager', 'github', ...args], { maxBuffer: 1e6, windowsHide: true, timeout }, (err, stdout, stderr) =>
+  const gcm = (args, timeout) => new Promise((resolve) => execFile(gitExe(), ['credential-manager', 'github', ...args], { maxBuffer: 1e6, windowsHide: true, timeout, env: signInEnv() }, (err, stdout, stderr) =>
     resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
   const ghAccounts = async () => { const r = await gcm(['list'], 20000); return { git: r.ok || !/ENOENT|not recognized|is not a git command/i.test(r.err), accounts: r.ok ? r.out.split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x)) : [], err: r.ok ? '' : r.err }; };
   ipcMain.handle('github:status', ghAccounts);
