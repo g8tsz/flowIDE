@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'">
+<title>FlowIDE</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><span class="mark"></span>FLOW<b>IDE</b></div>
+    <button id="btnFolder" class="ghost" title="Open folder (Ctrl+O)">Open folder</button>
+    <button id="btnPreset" class="ghost" title="Project preset and its tools (Ctrl+Shift+T)">Preset</button>
+    <button id="btnQuick" class="finder" title="Go to file (Ctrl+P)">Go to file&hellip; <kbd>Ctrl P</kbd></button>
+    <div class="spacer"></div>
+    <button id="btnPreview" class="ghost" title="Preview what you are building: a site, web app or game (F5)">&#9654; Preview</button>
+    <button id="btnUsage" class="ghost" title="Tokens, cost and time for each model">Usage</button>
+    <button id="btnFocus" class="ghost toggle" title="Chat view: the chat fills the middle and the editor is put away. Opening a file brings the editor back.">Chat view</button>
+    <button id="btnSidebar" class="ghost toggle on" title="Sidebar (Ctrl+B)">Files</button>
+    <button id="btnTerm" class="ghost toggle" title="Terminal (Ctrl+`)">Terminal</button>
+    <button id="btnAI" class="ghost toggle on" title="AI panel (Ctrl+Shift+A)">AI</button>
+  </header>
+
+  <div id="main">
+    <aside id="sidebar">
+      <div id="chatsPane">
+        <div id="sessionList"></div>
+        <button id="sessionAdd" class="addbar" title="New chat: ChatGPT, Claude, Ollama or Auto">+ New chat</button>
+        <div class="section-head">projects</div>
+        <div id="projectList"></div>
+        <button id="projectAdd" class="addbar" title="Add a project folder">+ Add project</button>
+      </div>
+      <div class="side-tabs">
+        <button data-side="files" class="on">Files</button>
+        <button data-side="search">Search</button>
+        <button data-side="git">Git</button>
+      </div>
+      <div id="gitPane" class="side-pane" hidden>
+        <div class="pane-head"><span id="gitBranch">Source control</span>
+          <span class="pane-actions"><button id="gitRefresh" title="Refresh">&#8635;</button></span>
+        </div>
+        <div id="gitCommitBox">
+          <input id="gitMessage" placeholder="Commit message" spellcheck="false">
+          <button id="gitCommit" class="primary">Commit all</button>
+        </div>
+        <div id="gitInfo"></div>
+        <div id="gitList"></div>
+      </div>
+      <div id="filesPane" class="side-pane">
+        <div class="pane-head"><span id="folderName">No folder</span>
+          <span class="pane-actions">
+            <button id="btnNewFile" title="New file">+</button>
+            <button id="btnRefresh" title="Refresh">&#8635;</button>
+          </span>
+        </div>
+        <div id="tree" tabindex="0"></div>
+      </div>
+      <div id="searchPane" class="side-pane" hidden>
+        <div class="search-box">
+          <input id="searchInput" placeholder="Find in files" spellcheck="false">
+          <label title="Match case"><input type="checkbox" id="searchCase">Aa</label>
+          <label title="Regular expression"><input type="checkbox" id="searchRegex">.*</label>
+        </div>
+        <div id="searchInfo"></div>
+        <div id="searchResults"></div>
+      </div>
+    </aside>
+    <div class="split split-v" data-split="sidebar"></div>
+
+    <section id="center">
+      <div id="tabs"></div>
+      <div id="editorWrap">
+        <div id="editor"></div>
+        <div id="diffWrap" hidden>
+          <div id="diffBar"><span id="diffTitle"></span><span class="spacer"></span><button id="diffAccept" class="primary">Accept change</button><button id="diffClose" class="ghost small">Close</button></div>
+          <div id="diffEditor"></div>
+        </div>
+        <div id="welcome">
+          <div class="welcome-card">
+            <div class="brand big"><span class="mark"></span>FLOW<b>IDE</b></div>
+            <p id="welcomeText">Code on the left. ChatGPT, Claude and Nexus AI on the right.</p>
+            <button id="welcomeOpen" class="primary">Open folder</button>
+            <div id="recent"></div>
+            <table class="keys">
+              <tr><td>Go to file</td><td><kbd>Ctrl P</kbd></td></tr>
+              <tr><td>Command palette</td><td><kbd>Ctrl Shift P</kbd></td></tr>
+              <tr><td>Find in files</td><td><kbd>Ctrl Shift F</kbd></td></tr>
+              <tr><td>Terminal</td><td><kbd>Ctrl `</kbd></td></tr>
+              <tr><td>Ask all AIs about selection</td><td><kbd>Ctrl Shift L</kbd></td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="split split-h" data-split="term" hidden></div>
+      <div id="termPanel" hidden>
+        <div id="termTabs"><div id="termList"></div><button id="termNew" title="New terminal">+</button><button id="termHide" title="Hide">&#10005;</button></div>
+        <div id="termViews"></div>
+      </div>
+    </section>
+
+    <div class="split split-v" data-split="ai"></div>
+    <aside id="ai">
+      <div id="aiTabs">
+        <button id="modelBtn" title="Choose which model answers in this chat"><span class="dot"></span><span class="lbl">Model</span><span class="caret">&#9662;</span></button>
+        <span class="spacer"></span>
+        <button id="chatCopy" class="ghost small" title="Copy this whole chat, from the first message to the last">Copy chat</button>
+        <button id="aiReload" class="icon" title="Check sign-in and model status again">&#8635;</button>
+      </div>
+      <div id="aiViews">
+        <div class="aiView" data-ai="nexus">
+          <div id="nexus">
+            <div id="nexusHead">
+              <span id="nexusDot" class="dot"></span><span id="nexusState">Checking the local model</span>
+              <span class="spacer"></span>
+              <select id="nexusModel" title="Local model"></select>
+              <button id="nexusClear" class="ghost small">New chat</button>
+              <button id="nexusApp" class="ghost small" title="Open the full Nexus AI window (library answers, slot designer)">Studio app</button>
+            </div>
+            <div id="nexusLog"></div>
+            <webview id="wvNexus" partition="persist:nexus" hidden></webview>
+          </div>
+        </div>
+      </div>
+      <form id="askBar">
+        <textarea id="askInput" rows="2" placeholder="Type here. Ctrl+Enter to send" spellcheck="false"></textarea>
+        <div class="ask-row">
+          <span id="askTarget"></span>
+          <label title="Send to ChatGPT, Claude and Ollama at once"><input type="checkbox" id="toAll">Ask all three</label>
+          <label title="Add the file you have open as context"><input type="checkbox" id="withFile" checked>+ open file</label>
+          <label title="Finds the few pieces of this project that match your question and sends only those, instead of whole files"><input type="checkbox" id="withCode" checked>+ related code</label>
+          <label title="Prompt mode: the local model first rewrites what you typed into a clearer, fuller prompt, shows it to you, and sends that instead. Free: it runs on this PC."><input type="checkbox" id="promptMode">Improve prompt</label>
+          <label title="Agent mode: the AI reads, edits and creates files in this project and can run commands, step by step, until the task is done"><input type="checkbox" id="agentOn">Agent</label>
+          <select id="agentAuto" title="What the agent may do without asking you" hidden>
+            <option value="ask">Ask before each change</option>
+            <option value="edits">Auto-approve file edits</option>
+          </select>
+          <button type="button" id="voiceBtn" title="Voice typing (Ctrl+Shift+Space): click, talk, click again. Runs on this PC.">Voice</button>
+          <span class="spacer"></span>
+          <button type="button" class="ghost" id="agentStop" hidden>Stop agent</button>
+          <button class="primary" id="askSend">Ask</button>
+        </div>
+        <div id="askNote"></div>
+      </form>
+    </aside>
+  </div>
+
+  <footer id="status">
+    <span id="stFolder"></span>
+    <span id="stBranch" title="Open source control"></span>
+    <span id="stProblems" title="Go to next problem"></span>
+    <span class="spacer"></span>
+    <span id="stMsg"></span>
+    <span id="stPos"></span>
+    <span id="stLang"></span>
+    <span id="stPreset" title="Project preset: click for its tools"></span>
+    <span id="stFim" title="Tab autocomplete from the local model: click to turn on or off"></span>
+    <span id="stNexus"></span>
+    <span id="stUsage" title="Open usage"></span>
+  </footer>
+</div>
+
+<div id="palette" hidden>
+  <div class="palette-box">
+    <div id="paletteLabel"></div>
+    <input id="paletteInput" spellcheck="false">
+    <div id="paletteList"></div>
+  </div>
+</div>
+<div id="preview" hidden>
+  <div class="pv-box">
+    <div class="pv-head">
+      <b id="pvTitle">Preview</b><span class="tag" id="pvTag">Preview</span>
+      <input id="pvUrl" spellcheck="false" placeholder="Web address, then Enter">
+      <button id="pvReload" title="Reload">&#8635;</button>
+      <select id="pvSize" title="Screen size">
+        <option value="">Fit window</option>
+        <option value="1280x720">1280 &times; 720</option>
+        <option value="820x1180">Tablet</option>
+        <option value="390x844">Phone</option>
+        <option value="844x390">Phone, sideways</option>
+      </select>
+      <button id="pvExternal" title="Open in your web browser">&#8599;</button>
+      <button id="pvFull" title="Fill the whole window">&#9974;</button>
+      <button id="pvClose" title="Close (Esc)">&#10005;</button>
+    </div>
+    <div class="pv-stage">
+      <div id="pvNote"></div>
+      <webview id="pvView" partition="persist:preview" src="about:blank"></webview>
+    </div>
+  </div>
+</div>
+<div id="menu" hidden></div>
+<div id="usage" hidden>
+  <div class="usage-box">
+    <div class="usage-head"><b>Your usage</b><span class="tag">All time</span><span class="spacer"></span><button id="usageClose" title="Close">&#10005;</button></div>
+    <div id="usageTotal"></div>
+    <div id="usageRows"></div>
+    <div class="usage-foot">
+      <span>Nexus AI numbers are exact counts from the local model. ChatGPT and Claude run through their sites, which do not report tokens, so theirs are estimated from text length (about 4 characters per token). Cost uses the rates you set per 1M tokens; a subscription is not billed per token.</span>
+      <button id="usageReset" class="ghost small">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../node_modules/monaco-editor/min/vs/loader.js"></script>
+<script src="presets.js"></script>
+<script src="app.js"></script>
+<script src="extras.js"></script>
+</body>
+</html>
