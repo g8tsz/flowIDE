@@ -864,7 +864,21 @@ function modelLabel(s) {
   if (!s) return 'Model';
   if (s.provider === 'auto') return 'Auto';
   if (s.provider === 'ollama') return (s.model || $('#nexusModel').value || 'Local model').replace(/:latest$/, '');
-  return PROVIDERS[s.provider].label;
+  const am = agentModelInfo(s.provider, s);
+  return PROVIDERS[s.provider].label + (am ? ' · ' + am : '');
+}
+// Models inside Claude and ChatGPT. ChatGPT lists each model once per thinking level ("name[level]"), so those are split.
+const splitModel = (id) => { const m = /^(.*)\[([\w-]+)\]$/.exec(id || ''); return m ? { base: m[1], effort: m[2] } : { base: id || '', effort: '' }; };
+function agentModels(key) { const m = state.acpModels && state.acpModels[key]; return m && m.list && m.list.length ? m : null; }
+function agentModelName(key, m) {
+  if (key === 'claude') { const first = (m.desc || '').split('·')[0].trim(); return first && first.length < 40 ? first : m.name; }
+  const n = m.name.replace(/\s*\([\w-]+\)\s*$/, ''); return /^\d/.test(n) ? 'GPT ' + n : n;
+}
+function agentModelId(key, s) { const m = agentModels(key); const id = s && s.am && s.am[key]; return m && id && m.list.some((x) => x.id === id) ? id : ''; }
+function agentModelInfo(key, s) {
+  const m = agentModels(key); if (!m) return '';
+  const id = agentModelId(key, s) || m.current; const x = m.list.find((y) => y.id === id); if (!x) return '';
+  const e = splitModel(x.id).effort; return agentModelName(key, x) + (e ? ' (' + e + ')' : '');
 }
 function renderModelBtn() {
   const s = currentSession();
@@ -879,6 +893,7 @@ function setModel(provider, model) {
   const s = currentSession() || newSession(provider);
   s.provider = provider;
   if (provider === 'ollama' && model) { s.model = model; $('#nexusModel').value = model; ide.settings.set({ nexusModel: model }); }
+  if (SITES[provider] && model) s.am = { ...(s.am || {}), [provider]: model };
   if (s.autoTitle) s.title = 'New ' + modelLabel(s) + ' chat';
   for (const key of Object.keys(SITES)) if ((provider === key || provider === 'auto') && state.chromeUsed) navigate(key, s.urls[key] || SITES[key].home);
   renderSessions(); persistSessions();
@@ -891,8 +906,21 @@ async function modelMenu() {
   const items = [[tick(s && s.provider === 'auto') + 'Auto: picks the best model that is ready', () => setModel('auto')], null];
   for (const key of Object.keys(SITES)) {
     const site = SITES[key];
-    items.push([tick(s && s.provider === key) + site.name + (site.ready ? '' : '   (not signed in: log in from Settings)'), () => setModel(key)]);
+    const am = site.ready ? agentModels(key) : null;
+    if (!am) { items.push([tick(s && s.provider === key) + site.name + (site.ready ? '' : '   (not signed in: log in from Settings)'), () => setModel(key)]); continue; }
+    const on = s && s.provider === key, cur = splitModel(agentModelId(key, s) || am.current);
+    const bases = []; for (const m of am.list) { const b = splitModel(m.id).base; if (!bases.some((x) => x.base === b)) bases.push({ base: b, m }); }
+    for (const { base, m } of bases) {
+      // Keep the thinking level when switching model, if that model has it.
+      const id = (am.list.find((x) => { const p = splitModel(x.id); return p.base === base && p.effort === cur.effort; }) || am.list.find((x) => { const p = splitModel(x.id); return p.base === base && p.effort === 'medium'; }) || m).id;
+      const extra = key === 'claude' ? (m.desc.split('·')[1] || '').trim() : (m.desc.split('.')[0] || '').trim();
+      items.push([tick(on && cur.base === base) + site.name + ' · ' + agentModelName(key, m) + (extra ? '   (' + extra.replace(/^./, (c) => c.toLowerCase()) + ')' : ''), () => setModel(key, id)]);
+    }
+    const efforts = am.list.filter((x) => splitModel(x.id).base === cur.base && splitModel(x.id).effort);
+    if (efforts.length > 1) for (const x of efforts) { const e = splitModel(x.id).effort; items.push(['      ' + tick(on && cur.effort === e) + site.name + ' thinking: ' + e, () => setModel(key, x.id)]); }
+    items.push(null);
   }
+  if (items[items.length - 1] === null) items.pop();
   items.push(null);
   if (st.ollama && st.models.length) for (const m of st.models) items.push([tick(s && s.provider === 'ollama' && (s.model || $('#nexusModel').value) === m) + m.replace(/:latest$/, '') + '   (on this PC, free)', () => setModel('ollama', m)]);
   else items.push(['Local models: ' + (st.ollama ? 'none installed' : 'Ollama is not running'), () => flash('Start Ollama on this PC, then open this menu again.', true)]);
@@ -2555,6 +2583,7 @@ window.__smoke = async (dir) => {
       toggleSettings(false);
     }
   } catch (e) { acpT.error = String((e && e.stack) || e); }
+  try { await loadAgentModels(); await modelMenu(); acpT.menu = [...document.querySelectorAll('#menu button')].map((b) => b.textContent.trim()); $('#menu').hidden = true; const gh = await ide.github.status(); acpT.github = { git: gh.git, accounts: gh.accounts.length }; acpT.ghRow = [...document.querySelectorAll('#settings .set-row')].map((r) => r.querySelector('.set-title').textContent).includes('GitHub'); } catch (e) { acpT.menuErr = String(e); }
   state.acpTest = false;
   loginBtns.push(JSON.stringify(acpT));
   await ide.chrome.quit();

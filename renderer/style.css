@@ -349,3 +349,6 @@ body.dragging { cursor: col-resize; }
 /* The brand mark is the same faceted diamond as the app icon. */
 .brand .mark { width: 18px; height: 18px; border-radius: 0; transform: none; background: url(../icon.png) center / contain no-repeat; }
 .brand.big .mark { width: 30px; height: 30px; }
+
+/* long menus (the model list) scroll instead of running off the window */
+#menu { max-height: calc(100vh - 24px); overflow-y: auto; }

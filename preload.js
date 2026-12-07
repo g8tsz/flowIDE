@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('ide', {
   },
   git: invoke('git:run'),
   gitClone: invoke('git:clone'),
+  github: { status: invoke('github:status'), login: invoke('github:login'), logout: invoke('github:logout') },
   agent: { run: invoke('agent:run'), complete: invoke('nexus:complete') },
   tools: { detect: invoke('tools:detect') },
   index: { query: invoke('index:query'), drop: invoke('index:drop'), ignored: invoke('index:ignored'), status: invoke('index:status'), settle: invoke('index:settle') },
@@ -50,7 +51,7 @@ contextBridge.exposeInMainWorld('ide', {
   voice: { status: invoke('voice:status'), download: invoke('voice:download'), onProgress: on('voice:progress') },
   dataDir: invoke('app:dataDir'), openDataDir: invoke('app:openDataDir'),
   acp: {
-    status: invoke('acp:status'), test: invoke('acp:test'), login: invoke('acp:login'), prompt: invoke('acp:prompt'), forget: invoke('acp:forget'), log: invoke('acp:log'),
+    status: invoke('acp:status'), test: invoke('acp:test'), login: invoke('acp:login'), prompt: invoke('acp:prompt'), models: invoke('acp:models'), forget: invoke('acp:forget'), log: invoke('acp:log'),
     cancel: (key, stream) => ipcRenderer.send('acp:cancel', key, stream),
     permission: (id, option) => ipcRenderer.send('acp:permission', id, option),
     onEvent: on('acp:event'),

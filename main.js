@@ -232,6 +232,13 @@ function gitNet(cwd, args) {
     resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
 }
 function registerGit() {
+  // GitHub sign-in is handled by Git's own credential manager: it opens the browser, and this app never sees a password.
+  const gcm = (args, timeout) => new Promise((resolve) => execFile(gitExe(), ['credential-manager', 'github', ...args], { maxBuffer: 1e6, windowsHide: true, timeout }, (err, stdout, stderr) =>
+    resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
+  const ghAccounts = async () => { const r = await gcm(['list'], 20000); return { git: r.ok || !/ENOENT|not recognized|is not a git command/i.test(r.err), accounts: r.ok ? r.out.split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x)) : [], err: r.ok ? '' : r.err }; };
+  ipcMain.handle('github:status', ghAccounts);
+  ipcMain.handle('github:login', async () => { const r = await gcm(['login', '--browser'], 300000); const st = await ghAccounts(); return { ...st, ok: r.ok && st.accounts.length > 0, err: r.ok ? '' : r.err }; });
+  ipcMain.handle('github:logout', async (_e, account) => { if (!/^[\w.-]+$/.test(String(account || ''))) return ghAccounts(); await gcm(['logout', String(account)], 20000); return ghAccounts(); });
   ipcMain.handle('git:clone', async (_e, url) => {
     url = String(url || '').trim();
     if (!/^(https:\/\/|git@)[\w.@:\/~-]+$/.test(url)) return { ok: false, err: 'That does not look like a repository address.' };

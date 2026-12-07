@@ -490,6 +490,20 @@ const SET_TABS = {
       const row = setRow(site.name, desc, ctl);
       pane.append(row);
     }
+    // GitHub: sign in here once; upload, download and clone then use that account.
+    {
+      const gh = await ide.github.status().catch(() => ({ git: false, accounts: [] }));
+      const ctl = []; let desc;
+      const signIn = (label, cls) => { const b = el('button', cls, label); b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Waiting for the sign-in in your browser…'; const r = await ide.github.login(); flash(r.ok ? 'GitHub is connected as ' + r.accounts.join(', ') + '.' : 'The GitHub sign-in did not finish' + (r.err ? ': ' + r.err.split('\n').pop() : '.'), !r.ok); if ($('#settings') && !$('#settings').hidden) renderSettings(); }); return b; };
+      if (!gh.git) desc = 'Git is not installed on this PC. Install Git for Windows from git-scm.com, restart FlowIDE, then sign in here.';
+      else if (gh.accounts.length) {
+        desc = `Signed in as ${gh.accounts.join(', ')}. Upload, Download and Clone in the Git panel use this account. The sign-in is kept by Git on this PC; this app never sees your password.`;
+        ctl.push(el('span', 'set-ok', 'Connected'));
+        for (const acc of gh.accounts) { const out = el('button', 'ghost small', gh.accounts.length > 1 ? 'Sign out ' + acc : 'Sign out'); out.addEventListener('click', async () => { out.disabled = true; await ide.github.logout(acc); renderSettings(); }); ctl.push(out); }
+        ctl.push(signIn('Add account', 'ghost small'));
+      } else { desc = 'Not connected. Sign in opens GitHub in your normal web browser. You approve it there once, and Upload, Download and Clone work from then on. You never type a password into this app.'; ctl.push(signIn('Sign in to GitHub', 'primary')); }
+      pane.append(setRow('GitHub', desc, ctl));
+    }
     pane.append(el('h3', '', 'Model server'),
       setRow('Server address', 'Where the local-model server runs. Leave empty for this PC. To use your own server or VPS, put its address here (a machine running Ollama, or a proxy in front of one).', setInput(d.server, 'http://127.0.0.1:11434', async (v, i) => {
         if (v && !/^https?:\/\/[^\s]+$/i.test(v)) { i.value = d.server || ''; return flash('The address must start with http:// or https://', true); }
@@ -659,7 +673,7 @@ function gitToast(title, desc, sub) {
 }
 const gitWhy = (r) => {
   const e = (r.err || r.out || '').trim();
-  if (/Authentication failed|could not read Username|terminal prompts disabled|Permission denied|403/i.test(e)) return 'GitHub did not accept the sign-in. Open the terminal, run "git push" once, and finish the sign-in window that Git opens. After that this button works.';
+  if (/Authentication failed|could not read Username|terminal prompts disabled|Permission denied|403/i.test(e)) return 'You are not signed in to GitHub (or this account may not change this repository). Open Settings, go to Accounts, and press Sign in to GitHub. Then try again.';
   if (/rejected|fetch first|non-fast-forward/i.test(e)) return 'GitHub has newer changes. Press Download first, then upload again.';
   if (/Could not resolve host|unable to access|timed out/i.test(e)) return 'Could not reach GitHub. Check the internet connection (and the proxy in Settings, if you use one).';
   if (/Not possible to fast-forward|divergent/i.test(e)) return 'Your copy and GitHub both have new commits. Merge them in the terminal with "git pull".';
@@ -743,7 +757,16 @@ function agentReady(key) { if (state.noPersist && !state.acpTest) return false; 
 async function refreshAcp() {
   for (const key of Object.keys(state.acp)) { try { state.acp[key] = await ide.acp.status(key); } catch { state.acp[key] = { ok: false }; } if (SITES[key]) SITES[key].ready = SITES[key].ready || agentReady(key); }
   renderModelBtn();
+  loadAgentModels();
   return state.acp;
+}
+// The list of models inside each connected agent. Remembered between starts so the picker is full right away.
+try { state.acpModels = JSON.parse(localStorage.getItem('flow.agentModels') || '{}') || {}; } catch { state.acpModels = {}; }
+async function loadAgentModels() {
+  for (const key of Object.keys(state.acp)) {
+    if (!agentReady(key)) continue;
+    try { const m = await ide.acp.models(key); if (m && m.list && m.list.length) { state.acpModels[key] = m; if (!state.noPersist) localStorage.setItem('flow.agentModels', JSON.stringify(state.acpModels)); renderModelBtn(); } } catch {}
+  }
 }
 async function askAgent(key, text, imgs = [], agentMode) {
   const site = SITES[key], s = currentSession();
@@ -752,7 +775,7 @@ async function askAgent(key, text, imgs = [], agentMode) {
   state.acpRuns.set(stream, run);
   $('#agentStop').hidden = false;
   const mode = $('#agentAuto').value === 'edits' ? 'edits' : 'ask';
-  const ok = await ide.acp.prompt(stream, key, s ? s.id : 'chat', state.folder, text, imgs.map((i) => ({ b64: i.b64, type: i.type })), mode);
+  const ok = await ide.acp.prompt(stream, key, s ? s.id : 'chat', state.folder, text, imgs.map((i) => ({ b64: i.b64, type: i.type })), mode, agentModelId(key, s));
   return ok ? '' : `${site.name}: could not start`;
 }
 function agentCard(run, text, detail) { const m = nexusMsg('step', text, SITES[run.key].name); if (detail) m.append(el('div', 'cmd', detail)); return m; }

@@ -186,7 +186,19 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
   });
   // One question. Replies arrive as acp:event messages for this stream until { done }.
   ipcMain.handle('acp:prompt', (_e, ...args) => prompt(...args));
-  async function prompt(stream, key, chatId, cwd, text, images, mode) {
+  // The models each agent offers (from its own list), so the picker can show them one by one.
+  function noteModels(a, r) {
+    const m = r && r.models;
+    if (m && Array.isArray(m.availableModels) && m.availableModels.length) a.modelList = { list: m.availableModels.map((x) => ({ id: x.modelId, name: x.name || x.modelId, desc: x.description || '' })), current: m.currentModelId || '' };
+  }
+  ipcMain.handle('acp:models', async (_e, key) => {
+    try {
+      const { a } = await ready(key);
+      if (!a.modelList) { const s = await call(a, 'session/new', { cwd: os.homedir(), mcpServers: [] }, 60000); if (!s.error) noteModels(a, s.result); }
+      return a.modelList || { list: [], current: '' };
+    } catch { return { list: [], current: '' }; }
+  });
+  async function prompt(stream, key, chatId, cwd, text, images, mode, model) {
     const def = AGENTS[key];
     let a;
     try { ({ a } = await ready(key)); } catch (e) { emit(stream, { error: e.message, done: true }); return false; }
@@ -201,11 +213,16 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
       a.roots.set(sessionId, root);
       const modes = s.result.modes && s.result.modes.availableModes ? s.result.modes.availableModes.map((x) => x.id) : [];
       a.modes = modes;
+      noteModels(a, s.result);
     }
     // "ask": every edit and command is a question to you. "edits": file edits are allowed, commands still ask.
     const want = mode === 'edits' ? ['acceptEdits', 'workspace-write', 'auto'] : ['default', 'read-only'];
     const pick = (a.modes || []).find((x) => want.includes(x));
     if (pick && a.modeOf !== sessionId + pick) { await call(a, 'session/set_mode', { sessionId, modeId: pick }, 15000); a.modeOf = sessionId + pick; }
+    // The model picked for this chat. Empty means the agent's own default.
+    if (!a.modelSet) a.modelSet = new Map();
+    const wantModel = model && (!a.modelList || a.modelList.list.some((m) => m.id === model)) ? model : '';
+    if (wantModel && a.modelSet.get(sessionId) !== wantModel) { const r = await call(a, 'session/set_model', { sessionId, modelId: wantModel }, 15000); if (!r.error) a.modelSet.set(sessionId, wantModel); }
     a.streams.set(sessionId, stream);
     const prompt = [{ type: 'text', text: String(text) }];
     for (const im of images || []) prompt.push({ type: 'image', data: im.b64, mimeType: im.type });
