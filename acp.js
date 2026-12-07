@@ -12,15 +12,21 @@ function nodeExe() {
   const cands = [path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'nodejs', 'node.exe'), ...(process.env.PATH || '').split(path.delimiter).map((d) => path.join(d, process.platform === 'win32' ? 'node.exe' : 'node'))];
   return cands.find((c) => { try { return fs.existsSync(c); } catch { return false; } }) || '';
 }
+// Claude's own program, which ships with the adapter for this kind of PC. It handles sign-in and reports the account.
+function claudeBin() {
+  const pkg = `claude-agent-sdk-${process.platform}-${process.arch}`, exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
+  const places = [path.join(__dirname, 'node_modules', '@anthropic-ai', pkg, exe), path.join(__dirname, 'node_modules', '@agentclientprotocol', 'claude-agent-acp', 'node_modules', '@anthropic-ai', pkg, exe)];
+  return places.find((p) => fs.existsSync(p)) || places[0];
+}
 const AGENTS = {
   claude: {
     name: 'Claude',
     // The adapter is a Node script; Electron runs it as plain Node.
-    start: () => [process.execPath, [path.join(__dirname, 'node_modules', '@zed-industries', 'claude-agent-acp', 'dist', 'index.js')], { ELECTRON_RUN_AS_NODE: '1' }],
+    start: () => [process.execPath, [path.join(__dirname, 'node_modules', '@agentclientprotocol', 'claude-agent-acp', 'dist', 'index.js')], { ELECTRON_RUN_AS_NODE: '1' }],
     creds: () => fs.existsSync(path.join(os.homedir(), '.claude', '.credentials.json')) || !!process.env.ANTHROPIC_API_KEY,
     // Sign-in is Claude Code's own: it opens your browser and stores the result itself.
-    loginCmd: () => `& "${process.execPath}" "${path.join(__dirname, 'node_modules', '@anthropic-ai', 'claude-agent-sdk', 'cli.js')}" /login`,
-    loginEnv: { ELECTRON_RUN_AS_NODE: '1' },
+    loginCmd: () => `& "${claudeBin()}" auth login`,
+    loginEnv: {},
   },
   chatgpt: {
     name: 'ChatGPT',
@@ -45,10 +51,9 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
   // Claude Code reports its own sign-in: whether it is a claude.ai subscription and which plan.
   function claudeAccount() {
     return new Promise((resolve) => {
-      const cli = path.join(__dirname, 'node_modules', '@anthropic-ai', 'claude-agent-sdk', 'cli.js');
-      const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+      const env = { ...process.env };
       for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) delete env[k];
-      execFile(process.execPath, [cli, 'auth', 'status'], { env, timeout: 20000, windowsHide: true }, (_err, out) => {
+      execFile(claudeBin(), ['auth', 'status'], { env, timeout: 20000, windowsHide: true }, (_err, out) => {
         try { const j = JSON.parse(String(out)); resolve({ signedIn: !!j.loggedIn, plan: j.authMethod === 'claude.ai' ? 'Claude ' + String(j.subscriptionType || 'subscription').replace(/^./, (c) => c.toUpperCase()) : (j.authMethod || ''), email: j.email || '', sub: j.authMethod === 'claude.ai' }); } catch { resolve(null); }
       });
     });
@@ -189,6 +194,9 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
   // The models each agent offers (from its own list), so the picker can show them one by one.
   function noteModels(a, r) {
     const m = r && r.models;
+    // Newer agents list models as a setting called "model"; older ones as a models list.
+    const opt = r && Array.isArray(r.configOptions) ? r.configOptions.find((o) => o.id === 'model' && Array.isArray(o.options) && o.options.length) : null;
+    if (opt) { a.modelVia = 'config'; a.modelList = { list: opt.options.map((x) => ({ id: x.value, name: x.name || x.value, desc: x.description || '' })), current: opt.currentValue || '' }; return; }
     if (m && Array.isArray(m.availableModels) && m.availableModels.length) a.modelList = { list: m.availableModels.map((x) => ({ id: x.modelId, name: x.name || x.modelId, desc: x.description || '' })), current: m.currentModelId || '' };
   }
   ipcMain.handle('acp:models', async (_e, key) => {
@@ -222,7 +230,7 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
     // The model picked for this chat. Empty means the agent's own default.
     if (!a.modelSet) a.modelSet = new Map();
     const wantModel = model && (!a.modelList || a.modelList.list.some((m) => m.id === model)) ? model : '';
-    if (wantModel && a.modelSet.get(sessionId) !== wantModel) { const r = await call(a, 'session/set_model', { sessionId, modelId: wantModel }, 15000); if (!r.error) a.modelSet.set(sessionId, wantModel); }
+    if (wantModel && a.modelSet.get(sessionId) !== wantModel) { const r = a.modelVia === 'config' ? await call(a, 'session/set_config_option', { sessionId, configId: 'model', value: wantModel }, 15000) : await call(a, 'session/set_model', { sessionId, modelId: wantModel }, 15000); if (!r.error) a.modelSet.set(sessionId, wantModel); }
     a.streams.set(sessionId, stream);
     const prompt = [{ type: 'text', text: String(text) }];
     for (const im of images || []) prompt.push({ type: 'image', data: im.b64, mimeType: im.type });

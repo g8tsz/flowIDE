@@ -871,7 +871,7 @@ function modelLabel(s) {
 const splitModel = (id) => { const m = /^(.*)\[([\w-]+)\]$/.exec(id || ''); return m ? { base: m[1], effort: m[2] } : { base: id || '', effort: '' }; };
 function agentModels(key) { const m = state.acpModels && state.acpModels[key]; return m && m.list && m.list.length ? m : null; }
 function agentModelName(key, m) {
-  if (key === 'claude') { const first = (m.desc || '').split('·')[0].trim(); return first && first.length < 40 ? first : m.name; }
+  if (key === 'claude') { const first = (m.desc || '').split('·')[0].trim(); if (/^default/i.test(m.name) && !m.desc.includes('·') && first) return 'Default (' + first + ')'; return m.desc.includes('·') && first && first.length < 40 ? first : m.name; }
   const n = m.name.replace(/\s*\([\w-]+\)\s*$/, ''); return /^\d/.test(n) ? 'GPT ' + n : n;
 }
 function agentModelId(key, s) { const m = agentModels(key); const id = s && s.am && s.am[key]; return m && id && m.list.some((x) => x.id === id) ? id : ''; }
@@ -913,7 +913,7 @@ async function modelMenu() {
     for (const { base, m } of bases) {
       // Keep the thinking level when switching model, if that model has it.
       const id = (am.list.find((x) => { const p = splitModel(x.id); return p.base === base && p.effort === cur.effort; }) || am.list.find((x) => { const p = splitModel(x.id); return p.base === base && p.effort === 'medium'; }) || m).id;
-      const extra = key === 'claude' ? (m.desc.split('·')[1] || '').trim() : (m.desc.split('.')[0] || '').trim();
+      const extra = key === 'claude' ? (m.desc.includes('·') ? m.desc.split('·')[1].trim() : /^default/i.test(m.name) ? '' : m.desc.trim()) : (m.desc.split('.')[0] || '').trim();
       items.push([tick(on && cur.base === base) + site.name + ' · ' + agentModelName(key, m) + (extra ? '   (' + extra.replace(/^./, (c) => c.toLowerCase()) + ')' : ''), () => setModel(key, id)]);
     }
     const efforts = am.list.filter((x) => splitModel(x.id).base === cur.base && splitModel(x.id).effort);

@@ -9,11 +9,11 @@
     "smoke": "electron . --smoke"
   },
   "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "^0.115.1",
     "@huggingface/transformers": "^3.8.1",
     "@lydell/node-pty": "^1.1.0",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
-    "@zed-industries/claude-agent-acp": "^0.23.1",
     "monaco-editor": "0.52.2",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.22.6",
