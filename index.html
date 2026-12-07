@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowIDE — a code editor with Claude, ChatGPT and a local model built in</title>
+<meta name="description" content="FlowIDE is a fast black-and-grey code editor with Claude, ChatGPT and a local Ollama model built in. Use the subscriptions you already pay for. No API keys.">
+<meta property="og:title" content="FlowIDE">
+<meta property="og:description" content="A fast black-and-grey code editor with Claude, ChatGPT and a local model built in.">
+<meta property="og:image" content="https://g8tsz.github.io/flowIDE/icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg: #0b0b0b; --panel: #121212; --panel2: #171717; --line: #262626; --line2: #333; --text: #b9b9b9; --hi: #f2f2f2; --dim: #7a7a7a; --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--hi); text-decoration-color: #555; text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--hi); }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  code, kbd, pre { font-family: var(--mono); font-size: 13.5px; }
+  kbd { background: #1c1c1c; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; color: var(--hi); white-space: nowrap; }
+  code { background: #1a1a1a; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: #dcdcdc; }
+
+  header { position: sticky; top: 0; z-index: 5; background: rgba(11,11,11,.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 22px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--hi); font-weight: 600; letter-spacing: .14em; font-size: 14px; text-decoration: none; }
+  .brand b { color: var(--dim); font-weight: 600; }
+  .brand img { width: 24px; height: 24px; }
+  nav { margin-left: auto; display: flex; gap: 20px; align-items: center; font-size: 14px; }
+  nav a { color: var(--text); text-decoration: none; }
+  nav a:hover { color: var(--hi); }
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 11px 20px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel2); color: var(--hi); text-decoration: none; font-weight: 600; font-size: 15px; transition: background .15s, border-color .15s, transform .15s; }
+  .btn:hover { background: #1f1f1f; border-color: #4a4a4a; transform: translateY(-1px); }
+  .btn.primary { background: var(--hi); color: #0b0b0b; border-color: var(--hi); }
+  .btn.primary:hover { background: #fff; }
+  .btn.small { padding: 7px 14px; font-size: 13.5px; }
+  .btn svg { width: 17px; height: 17px; }
+
+  .hero { text-align: center; padding: 84px 0 40px; background: radial-gradient(900px 420px at 50% -80px, #1d1d1d 0%, transparent 70%); }
+  .hero img.logo { width: 92px; height: 92px; filter: drop-shadow(0 12px 40px rgba(255,255,255,.08)); }
+  h1 { color: var(--hi); font-size: clamp(34px, 5.6vw, 58px); line-height: 1.08; letter-spacing: -.02em; margin: 22px auto 16px; max-width: 820px; font-weight: 650; }
+  h1 span { color: var(--dim); }
+  .lead { font-size: 18.5px; max-width: 640px; margin: 0 auto 30px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .sub { color: var(--dim); font-size: 13.5px; margin-top: 16px; }
+
+  /* window illustration */
+  .shot { margin: 54px auto 0; max-width: 980px; border: 1px solid var(--line2); border-radius: 12px; overflow: hidden; background: #0e0e0e; box-shadow: 0 40px 120px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.02); text-align: left; font-size: 12px; }
+  .shot .bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); background: #111; color: var(--dim); }
+  .shot .bar .t { color: var(--hi); letter-spacing: .14em; font-weight: 600; font-size: 11px; display: flex; gap: 7px; align-items: center; }
+  .shot .bar .t img { width: 14px; height: 14px; }
+  .pill { border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; background: #151515; color: var(--text); }
+  .shot .bar .sp { flex: 1; }
+  .shot .body { display: grid; grid-template-columns: 190px 1fr 290px; min-height: 380px; }
+  .col { border-right: 1px solid var(--line); padding: 10px; min-width: 0; }
+  .col:last-child { border-right: 0; }
+  .col h5 { margin: 4px 0 8px; font-size: 10.5px; letter-spacing: .1em; color: var(--dim); font-weight: 600; text-transform: uppercase; }
+  .th { padding: 6px 8px; border-radius: 6px; margin-bottom: 3px; }
+  .th.on { background: #1a1a1a; }
+  .th b { display: block; color: #ddd; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .th i { font-style: normal; color: var(--dim); font-size: 11px; }
+  .code { font-family: var(--mono); font-size: 12.5px; line-height: 1.75; padding: 6px 4px; white-space: pre; overflow: hidden; }
+  .code .n { color: #444; display: inline-block; width: 26px; text-align: right; margin-right: 14px; }
+  .k { color: #fff; font-weight: 700; } .s { color: #9a9a9a; } .c { color: #5e5e5e; font-style: italic; } .g { color: #5a5a5a; font-style: italic; }
+  .add { background: rgba(120,200,140,.10); display: block; box-shadow: inset 2px 0 0 #6fae82; }
+  .del { background: rgba(200,110,110,.10); display: block; box-shadow: inset 2px 0 0 #b46a6a; text-decoration: line-through; text-decoration-color: #6a4444; }
+  .rv { display: inline-flex; gap: 6px; margin: 4px 0 4px 40px; font-family: inherit; }
+  .rv span { border: 1px solid var(--line2); border-radius: 5px; padding: 0 8px; font-size: 11px; color: #ddd; background: #181818; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: -10px -10px 6px; padding: 6px 8px 0; }
+  .tabs span { padding: 4px 12px; border-radius: 6px 6px 0 0; color: var(--dim); }
+  .tabs span.on { color: var(--hi); background: #161616; border: 1px solid var(--line); border-bottom: 0; }
+  .msg { border: 1px solid var(--line); background: #131313; border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; color: #cfcfcf; line-height: 1.5; }
+  .msg small { display: block; color: var(--dim); font-size: 10px; letter-spacing: .1em; margin-bottom: 3px; }
+  .ask { border: 1px solid var(--line2); border-radius: 8px; padding: 9px 10px; color: var(--dim); margin-top: 14px; background: #0c0c0c; }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .chips span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 11px; }
+  .cap { color: var(--dim); font-size: 12.5px; text-align: center; margin-top: 12px; }
+
+  section { padding: 76px 0 0; }
+  h2 { color: var(--hi); font-size: 30px; letter-spacing: -.01em; margin: 0 0 8px; font-weight: 640; }
+  .intro { max-width: 660px; margin: 0 0 30px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 20px; }
+  .card h3 { color: var(--hi); margin: 0 0 6px; font-size: 16.5px; font-weight: 620; }
+  .card p { margin: 0; font-size: 14.5px; }
+  .card .ic { width: 30px; height: 30px; margin-bottom: 12px; color: var(--hi); }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .three .card small { display: block; margin-top: 12px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; gap: 14px; }
+  ol.steps > li { counter-increment: s; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 20px 20px 20px 68px; position: relative; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 20px; top: 20px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); color: var(--hi); display: grid; place-items: center; font-weight: 650; font-size: 14px; background: #1a1a1a; }
+  ol.steps h3 { margin: 2px 0 6px; color: var(--hi); font-size: 17px; }
+  ol.steps p { margin: 0 0 10px; font-size: 15px; }
+  ol.steps p:last-child { margin-bottom: 0; }
+  .cmd { position: relative; background: #0d0d0d; border: 1px solid var(--line); border-radius: 8px; padding: 11px 86px 11px 14px; margin: 8px 0; font-family: var(--mono); font-size: 13.5px; color: #e0e0e0; overflow-x: auto; white-space: pre; }
+  .cmd button { position: absolute; right: 7px; top: 7px; background: #1a1a1a; border: 1px solid var(--line2); color: var(--text); border-radius: 6px; padding: 3px 11px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .cmd button:hover { color: var(--hi); border-color: #555; }
+  .note { border-left: 2px solid var(--line2); padding: 2px 0 2px 14px; color: var(--dim); font-size: 14px; margin-top: 12px; }
+
+  table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); font-size: 15px; }
+  td { padding: 11px 18px; border-top: 1px solid var(--line); }
+  tr:first-child td { border-top: 0; }
+  td:first-child { width: 280px; white-space: nowrap; }
+
+  details { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0 18px; margin-bottom: 8px; }
+  summary { cursor: pointer; padding: 14px 0; color: var(--hi); font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--dim); font-weight: 400; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 0 0 16px; font-size: 15px; }
+
+  .final { text-align: center; padding: 90px 0 70px; }
+  .final h2 { font-size: 34px; margin-bottom: 20px; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--dim); font-size: 13.5px; }
+  footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
+  footer a { color: var(--text); }
+
+  @media (max-width: 860px) {
+    .grid, .three { grid-template-columns: 1fr; }
+    .shot .body { grid-template-columns: 1fr; }
+    .shot .col.side { display: none; }
+    .col { border-right: 0; border-bottom: 1px solid var(--line); }
+    nav a.hide { display: none; }
+    td:first-child { width: auto; white-space: normal; }
+    .hero { padding-top: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon.png" alt="">FLOW<b>IDE</b></a>
+    <nav>
+      <a class="hide" href="#features">Features</a>
+      <a class="hide" href="#install">Install</a>
+      <a class="hide" href="#shortcuts">Shortcuts</a>
+      <a class="hide" href="#faq">Questions</a>
+      <a href="https://github.com/g8tsz/flowIDE">GitHub</a>
+      <a class="btn small primary" href="https://github.com/g8tsz/flowIDE/archive/refs/heads/main.zip">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <img class="logo" src="icon.png" alt="FlowIDE diamond logo">
+      <h1>The code editor with <span>Claude, ChatGPT and a local model</span> built in.</h1>
+      <p class="lead">FlowIDE is a fast, black-and-grey editor for Windows. It uses the subscriptions you already pay for, so there are no API keys and nothing is billed per token.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/g8tsz/flowIDE/archive/refs/heads/main.zip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
+          Download for Windows (.zip)
+        </a>
+        <a class="btn" href="https://github.com/g8tsz/flowIDE">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 015.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+      <p class="sub">Version 0.1 · Windows 11 · needs <a href="https://nodejs.org">Node.js</a> · <a href="#install">install steps below</a></p>
+
+      <div class="shot" aria-label="Illustration of the FlowIDE window">
+        <div class="bar">
+          <span class="t"><img src="icon.png" alt="">FLOW<span style="color:#7a7a7a">IDE</span></span>
+          <span class="pill">my-shop</span>
+          <span class="pill" style="min-width:160px;color:#666">Go to file…</span>
+          <span class="sp"></span>
+          <span class="pill">Settings</span><span class="pill">Usage</span><span class="pill">Terminal</span><span class="pill">AI</span>
+        </div>
+        <div class="body">
+          <div class="col side">
+            <h5>Today</h5>
+            <div class="th on"><b>Add a discount code field</b><i>my-shop • 2m</i></div>
+            <div class="th"><b>Why is checkout slow?</b><i>my-shop • 1h</i></div>
+            <div class="th"><b>Explain cart.js</b><i>my-shop • 3h</i></div>
+            <h5 style="margin-top:16px">Yesterday</h5>
+            <div class="th"><b>Set up the database</b><i>my-shop • 1d</i></div>
+            <div class="th"><b>Write tests for orders</b><i>my-shop • 1d</i></div>
+          </div>
+          <div class="col">
+            <div class="tabs"><span class="on">cart.js</span><span>checkout.js</span><span>README.md</span></div>
+<div class="code"><span class="n">12</span><span class="k">export function</span> total(items, code) {
+<span class="n">13</span>  <span class="k">const</span> sum = items.reduce((t, i) =&gt; t + i.price * i.qty, 0);
+<span class="del"><span class="n">14</span>  <span class="k">return</span> sum;</span><span class="add"><span class="n">14</span>  <span class="k">const</span> off = discountFor(code, sum);
+<span class="n">15</span>  <span class="k">return</span> Math.max(0, sum - off);</span><span class="rv"><span>Keep  Alt+Y</span><span>Undo  Alt+N</span></span>
+<span class="n">16</span>}
+<span class="n">17</span>
+<span class="n">18</span><span class="c">// Looks up a code like "SPRING10"</span>
+<span class="n">19</span><span class="k">function</span> discountFor(code, sum) {
+<span class="n">20</span>  <span class="k">if</span> (!code) <span class="k">return</span> 0;<span class="g">  const rule = RULES[code.toUpperCase()];</span>
+<span class="n">21</span>}</div>
+          </div>
+          <div class="col">
+            <h5>Claude · connected</h5>
+            <div class="msg"><small>YOU</small>Add a discount code to the cart total.</div>
+            <div class="msg"><small>CLAUDE</small>I changed <code>total()</code> in cart.js to take a code and subtract the discount, never going below zero. Review the change in the editor.</div>
+            <div class="ask">Type here. Ctrl+Enter to send
+              <div class="chips"><span>Ask all three</span><span>+ open file</span><span>+ related code</span><span>Agent</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">An illustration of the FlowIDE window: chats on the left, the editor with a change to review, and the AI panel.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Three assistants, one window</h2>
+      <p class="intro">Pick one, or ask all three the same question and compare the answers.</p>
+      <div class="three">
+        <div class="card"><h3>Claude</h3><p>Connects through the Agent Client Protocol, the same way Zed does. Sign in once in your browser.</p><small>Needs a Claude subscription</small></div>
+        <div class="card"><h3>ChatGPT</h3><p>Runs through the Codex agent with your ChatGPT sign-in. One click installs it from Settings.</p><small>Needs a ChatGPT subscription</small></div>
+        <div class="card"><h3>Local model</h3><p>Any model you run with Ollama. Works offline, costs nothing, and powers the grey autocomplete.</p><small>Free · needs Ollama</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What it does</h2>
+      <p class="intro">Built for people who want the AI to understand the whole project, and to stay in charge of every change.</p>
+      <div class="grid">
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <h3>Knows your code</h3><p>A code index built with Tree-sitter splits files by function and class. Keyword, meaning and symbol search are merged into one ranking.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M5 12h8M5 17h11"/><path d="M19 14v6m-3-3h6"/></svg>
+          <h3>Review every change</h3><p>Edits appear as an inline diff. Keep or undo each block with a key press, or all of them at once.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+          <h3>Agent mode</h3><p>The agent reads and writes files and runs commands, asks before it acts, and gets the editor's error list after each write.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+          <h3>Checkpoints</h3><p>Every agent run saves the files first. If you do not like the result, one click puts everything back.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h16M4 18h7"/><path d="M17 4v4"/></svg>
+          <h3>Ctrl+K inline edit</h3><p>Select some code, type what you want changed, and the new version appears in place for review.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.500c0 4-6 3-11.500 6"/></svg>
+          <h3>GitHub built in</h3><p>Clone, commit, upload and download from the Git panel, with a progress bar that shows the commit name while it uploads.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+          <h3>Private by default</h3><p>Files in <code>.gitignore</code> and <code>.aiignore</code>, and anything that looks like a secret, are never sent. Chats and settings stay on your PC.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>
+          <h3>Paste a screenshot</h3><p>Paste an image into the chat to ask about a design, an error window or a chart.</p></div>
+        <div class="card">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.600 5.600l2.100 2.100m8.600 8.600l2.100 2.100M5.600 18.400l2.100-2.100m8.600-8.600l2.100-2.100"/></svg>
+          <h3>Your servers, your rules</h3><p>Set a proxy, point at your own model server, and list your databases. Project rules are read from <code>AGENTS.md</code> and <code>.cursorrules</code>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="intro">FlowIDE is built and tested on Windows 11. There is no installer yet, so you run it from the downloaded folder. It takes about five minutes.</p>
+      <ol class="steps">
+        <li>
+          <h3>Install Node.js</h3>
+          <p>Download the LTS version from <a href="https://nodejs.org">nodejs.org</a> and install it with the default options. FlowIDE uses it to set itself up.</p>
+        </li>
+        <li>
+          <h3>Download FlowIDE</h3>
+          <p><a class="btn small primary" href="https://github.com/g8tsz/flowIDE/archive/refs/heads/main.zip">Download the .zip</a></p>
+          <p>Unzip it somewhere with a short path, for example <code>C:\FlowIDE</code>. Or, if you use Git:</p>
+          <div class="cmd">git clone https://github.com/g8tsz/flowIDE.git C:\FlowIDE</div>
+          <p class="note">A short folder path matters on Windows. Very long paths can stop some parts from installing.</p>
+        </li>
+        <li>
+          <h3>Start it</h3>
+          <p>Double-click <code>FlowIDE.cmd</code> in the folder. The first start downloads what the app needs, which takes a few minutes, then the window opens. After that it starts right away.</p>
+          <p>Prefer a terminal? Run these in the folder:</p>
+          <div class="cmd">npm install</div>
+          <div class="cmd">npm start</div>
+        </li>
+        <li>
+          <h3>Connect Claude and ChatGPT</h3>
+          <p>Open <b>Settings</b> in the top bar (or press <kbd>Ctrl</kbd> + <kbd>,</kbd>) and go to <b>Accounts</b>. This is the only place you sign in.</p>
+          <p><b>Claude:</b> press <b>Connect</b> and sign in in your browser.<br>
+             <b>ChatGPT:</b> press <b>Install</b> once, then <b>Connect</b> and sign in in your browser.</p>
+          <p>Each row has a <b>Test</b> button that sends a real question and shows whether it answered.</p>
+        </li>
+        <li>
+          <h3>Add a local model (optional, free)</h3>
+          <p>Install <a href="https://ollama.com">Ollama</a>, then download a coding model and the small search model:</p>
+          <div class="cmd">ollama pull qwen2.5-coder:7b</div>
+          <div class="cmd">ollama pull nomic-embed-text</div>
+          <p>FlowIDE finds them on its own. The first one answers questions and autocompletes. The second one powers meaning-based code search.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="shortcuts">
+    <div class="wrap">
+      <h2>Shortcuts</h2>
+      <p class="intro">The ones worth learning first.</p>
+      <table>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td><td>Go to file</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Edit the selected code with a prompt</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Send the question</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td>Accept the grey autocomplete suggestion</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Y</kbd> &nbsp;/&nbsp; <kbd>Alt</kbd> + <kbd>N</kbd></td><td>Keep / undo the change under the cursor</td></tr>
+        <tr><td><kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>Y</kbd> &nbsp;/&nbsp; <kbd>N</kbd></td><td>Keep / undo every change in the file</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>]</kbd> &nbsp;/&nbsp; <kbd>Alt</kbd> + <kbd>[</kbd></td><td>Next / previous change</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>,</kbd></td><td>Settings</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <p class="intro">Short answers to the common ones.</p>
+      <details><summary>Do I need an API key?</summary><p>No. Claude and ChatGPT connect with the normal sign-in for your subscription, the same way Zed connects to them. The local model needs no account at all.</p></details>
+      <details><summary>Is it free?</summary><p>FlowIDE is free. Claude and ChatGPT need their own paid subscriptions. The local model through Ollama is free.</p></details>
+      <details><summary>Where is my data stored?</summary><p>On your PC, in your Windows user folder under <code>AppData\Roaming\FlowIDE</code>: settings, chats, the code index and downloaded models. Settings → Data has a button that opens the folder. Your code is only sent to the assistant you ask, and only the parts needed for the question.</p></details>
+      <details><summary>How do I keep a file away from the AI?</summary><p>Add a file named <code>.aiignore</code> to your project and list files or folders in it, in the same format as <code>.gitignore</code>. Files that look like secrets, such as <code>.env</code> and key files, are left out automatically.</p></details>
+      <details><summary>Does it work on Mac or Linux?</summary><p>It is built with Electron, so it should start with <code>npm install</code> and <code>npm start</code>, but it has only been tested on Windows 11 so far.</p></details>
+      <details><summary>How do I update?</summary><p>If you used Git, run <code>git pull</code> and then <code>npm install</code> in the folder. If you used the .zip, download it again and unzip over the old folder. Your settings and chats are kept because they are stored outside the app folder.</p></details>
+      <details><summary>Nothing happens when I double-click FlowIDE.cmd</summary><p>Node.js is probably not installed yet, or the PC needs a restart after installing it. If the install stops with path errors, move the folder to a short path such as <code>C:\FlowIDE</code>.</p></details>
+    </div>
+  </section>
+
+  <div class="final">
+    <div class="wrap">
+      <h2>Try FlowIDE</h2>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/g8tsz/flowIDE/archive/refs/heads/main.zip">Download for Windows (.zip)</a>
+        <a class="btn" href="https://github.com/g8tsz/flowIDE#readme">Read the README</a>
+        <a class="btn" href="https://github.com/g8tsz/flowIDE/issues">Report a problem</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FlowIDE 0.1 · an independent project, not affiliated with Anthropic, OpenAI or Zed Industries.</span>
+    <span><a href="https://github.com/g8tsz/flowIDE">GitHub</a> · <a href="https://github.com/g8tsz/flowIDE/releases">Releases</a> · <a href="https://github.com/g8tsz/flowIDE/issues">Issues</a></span>
+  </div>
+</footer>
+
+<script>
+  // Copy buttons on the command boxes.
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var text = box.textContent;
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () {});
+      else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); }
+    });
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
