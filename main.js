@@ -237,7 +237,7 @@ function registerGit() {
   // GitHub sign-in is handled by Git's own credential manager: it opens the browser, and this app never sees a password.
   const gcm = (args, timeout) => new Promise((resolve) => execFile(gitExe(), ['credential-manager', 'github', ...args], { maxBuffer: 1e6, windowsHide: true, timeout, env: signInEnv() }, (err, stdout, stderr) =>
     resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
-  const ghAccounts = async () => { const r = await gcm(['list'], 20000); return { git: r.ok || !/ENOENT|not recognized|is not a git command/i.test(r.err), accounts: r.ok ? r.out.split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x)) : [], err: r.ok ? '' : r.err }; };
+  const ghAccounts = async () => { const r = await gcm(['list'], 20000); return { git: r.ok || !/ENOENT|not recognized|is not a git command/i.test(r.err), accounts: r.ok ? (r.out + '\n' + r.err).split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x)) : [], err: r.ok ? '' : r.err }; };
   ipcMain.handle('github:status', ghAccounts);
   ipcMain.handle('github:login', async () => { const r = await gcm(['login', '--browser'], 300000); const st = await ghAccounts();
     // Bring FlowIDE back in front of the browser so the result is seen.
