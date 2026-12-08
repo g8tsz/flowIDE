@@ -55,6 +55,12 @@ Claude and ChatGPT use the sign-in for your paid plan. Nothing is billed per tok
 - Project rules are read from `AGENTS.md`, `AGENT.md`, `CLAUDE.md`, `.cursorrules` and `.github/copilot-instructions.md`
 - Paste a screenshot into the chat to ask about it
 
+**Unreal Engine: the AI builds in the editor**
+- Open an Unreal Engine 5.8 project and FlowIDE detects it
+- One click turns on Unreal's own AI link for the project, and Claude and ChatGPT can then work inside the open Unreal Editor: levels, actors, Blueprints, materials, UI, Play-in-Editor and more
+- "Make a game with AI" gives ready-made starting points (third-person adventure, shooter arena, coin collector, maze, town, main menu) or takes your own description
+- Also builds, packages and creates C++ classes from the preset tools
+
 **GitHub**
 - Clone, commit, upload (push) and download (pull) from the Git panel
 - A progress bar shows the commit name and description while it uploads
@@ -133,6 +139,15 @@ Each account row has a **Test** button that sends a real question and shows whet
 | `Alt+]` / `Alt+[` | Next / previous change |
 | `Ctrl+,` | Settings |
 | `Tab` | Accept the grey autocomplete suggestion |
+
+## Making an Unreal game with AI
+
+1. Install Unreal Engine 5.8 or newer and open your project folder (the one with the `.uproject` file) in FlowIDE.
+2. Click the preset name in the status bar to open the Unreal tools.
+3. Choose **Turn on live Unreal control** (once per project), then **Open project in Unreal Editor**.
+4. Choose **Make a game with AI…**, pick a starting point, select Claude or ChatGPT, and send.
+
+The AI works in the editor through Unreal's built-in Model Context Protocol server, which only listens on your own PC. **Check the live link to Unreal** tells you whether the editor is connected.
 
 ## Keeping files private: `.aiignore`
 

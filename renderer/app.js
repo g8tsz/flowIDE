@@ -1703,6 +1703,9 @@ async function runInTerminal(cmd) {
 }
 const presetApi = {
   ask: askText, pick: pickFrom, flash, terminal: runInTerminal, open: (f) => openFile(f),
+  // Puts a ready-made request in the chat box for you to read, change and send.
+  compose: (text) => { const i = $('#askInput'); i.value = text; i.dispatchEvent(new Event('input')); i.focus(); const s = currentSession(); flash(s && (s.provider === 'claude' || s.provider === 'chatgpt') ? 'The request is in the chat box. Press Ctrl+Enter to send it.' : 'The request is in the chat box. Pick Claude or ChatGPT in the model menu (they can drive Unreal), then press Ctrl+Enter.'); },
+  refreshPreset: () => applyPreset(),
   confirm: async (message, detail) => (await ide.confirm(message, detail || '', ['Yes', 'Cancel'])) === 0,
   exists: (p) => ide.fs.exists(p),
   existsRel: (r) => ide.fs.exists(ide.join(state.folder, r)),

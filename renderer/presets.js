@@ -128,6 +128,8 @@
         uproject, project, assoc, engine, edTarget,
         modules: (json.Modules || []).map((m) => m.Name).filter(Boolean),
         python: (json.Plugins || []).some((p) => p.Name === 'PythonScriptPlugin' && p.Enabled),
+        live: (await api.exists(J(ctx.folder, '.mcp.json'))) === 'file',
+        livePlugin: !!engine && !!(await api.exists(J(engine.dir, 'Engine', 'Plugins', 'Experimental', 'ModelContextProtocol', 'ModelContextProtocol.uplugin'))),
       };
     },
     context: (ctx) => {
@@ -138,6 +140,7 @@
         'C++ rules: A prefix for Actors, U for UObjects, F for structs, E for enums, I for interfaces. Reflected types need UCLASS/USTRUCT/UENUM, GENERATED_BODY() and "<File>.generated.h" as the last include. Expose members with UPROPERTY/UFUNCTION. Use TObjectPtr, TArray, TMap, FString/FName/FText, UE_LOG; no std containers or raw new for UObjects (use NewObject/CreateDefaultSubobject/SpawnActor).',
         'New modules or plugins must be listed in the .Build.cs dependency lists. Config lives in Config/*.ini. Never edit Binaries, Intermediate, Saved or DerivedDataCache. .uasset and .umap files are binary: Blueprints, materials and levels are changed in the editor or with editor Python (import unreal), not by editing files.',
       ];
+      if (i.live) lines.push(UE_LIVE);
       if (i.engine && i.modules && i.modules.length) lines.push(`Build command (PowerShell): & ${q(i.engine.build)} --% ${i.edTarget} Win64 Development -Project="${i.uproject}" -WaitMutex`);
       return lines.join('\n');
     },
@@ -148,6 +151,10 @@
       const hasCode = i.modules.length > 0;
       const P = `-Project="${i.uproject}"`;
       return [
+        { title: 'Make a game with AI…', sub: i.live ? 'Pick a starting point. Claude or ChatGPT builds it in the open Unreal Editor' : 'Pick a starting point (turn on live control first so the AI can build it in the editor)', run: ueMakeGame },
+        i.live
+          ? { title: 'Check the live link to Unreal', sub: 'Is the editor open and listening?', run: ueLiveCheck }
+          : { title: 'Turn on live Unreal control', sub: i.livePlugin ? 'Lets Claude and ChatGPT build levels, Blueprints and materials in the editor' : 'Needs Unreal Engine 5.8 or newer (its built-in AI link is missing in this engine)', run: ueLiveSetup },
         { title: 'Open project in Unreal Editor', sub: e ? `Unreal ${e.version}` : 'Unreal Engine not found', cmd: need(e && `Start-Process -FilePath ${q(e.editor)} -ArgumentList ${q('"' + i.uproject + '"')}`) },
         hasCode
           ? { title: 'Build (Development Editor)', sub: `${i.edTarget} · Win64`, cmd: need(e && `& ${q(e.build)} --% ${i.edTarget} Win64 Development ${P} -WaitMutex`) }
@@ -164,6 +171,52 @@
       ].filter(Boolean);
     },
   };
+
+  // ---- live control of the Unreal Editor (Unreal's own MCP server), and game starters ----
+  const UE_LIVE = 'LIVE EDITOR: this project has a live link to the Unreal Editor (tools from the "unreal-mcp" server). When those tools are available, the editor is open and you can build the game directly: create and open levels, spawn and arrange actors, make and edit Blueprints, materials, input and UI, run editor Python, and read the output log. Work in small steps: look at what exists first, make a change, then check the result (read it back or capture the viewport) before the next step. Save what you create. Put new assets under /Game in clearly named folders. If the unreal tools are NOT available, the editor is closed: say so and ask the user to use "Open project in Unreal Editor" from the preset tools, then try again. Never claim something was built in the editor unless a tool call confirmed it.';
+  const UE_GAMES = [
+    ['Third-person adventure starter', 'Create a small third-person adventure: a new level with a lit landscape or floor, a playable third-person character with camera, a few platforms to jump on, and a goal object that shows a "You win" message when touched.'],
+    ['First-person shooter arena', 'Create a first-person arena: a walled arena level with cover blocks and lighting, a first-person player that can move, look and shoot a simple projectile, and a few target actors that disappear and add to a score when hit.'],
+    ['Top-down coin collector', 'Create a top-down game: a flat level with walls, a player pawn seen from above, coins scattered around that spin and can be collected, a score counter on screen, and a win message when all coins are collected.'],
+    ['Endless runner', 'Create an endless runner: a character that runs forward automatically, lanes to switch between, floor tiles that spawn ahead and are removed behind, obstacles to dodge, and a distance score on screen.'],
+    ['Maze level', 'Build a playable maze level out of wall meshes, about 15 by 15 cells with one entrance and one exit, good lighting, a player start at the entrance and a goal trigger at the exit.'],
+    ['Medieval town', 'Build a small medieval town in the current level: a handful of houses of different sizes, a central square, a surrounding wall with a gate, a tower, streets between the buildings, and warm evening lighting.'],
+    ['Castle and bridge', 'Build a castle scene: a fortress with corner towers, walls and a keep, a moat, and a bridge leading to the gate. Use basic shapes and materials and light the scene well.'],
+    ['Health and damage system', 'Add a health system to the player character Blueprint: a Health variable, a function to apply damage and one to heal, death handling when health reaches zero, and a simple health bar widget on screen.'],
+    ['Main menu', 'Create a main menu: a menu level, a widget with Play and Quit buttons and the game title, and the logic to open the first game level when Play is pressed.'],
+    ['Describe your own game…', ''],
+  ];
+  async function ueMakeGame(api, ctx) {
+    const pick = await api.pick('What should the AI build?', UE_GAMES.map((g) => ({ title: g[0], sub: g[1].slice(0, 90), value: g })));
+    if (!pick) return;
+    let text = pick[1];
+    if (!text) { text = (await api.ask('Describe the game in a sentence or two', '') || '').trim(); if (!text) return; }
+    const live = (ctx.info || {}).live;
+    api.compose(text + (live ? '\n\nBuild it in the open Unreal Editor using the live Unreal tools. First check what already exists in the project, tell me your plan in a few lines, then build it step by step and check each step.' : '\n\nThere is no live link to the editor yet, so write what can be written as files (C++ classes, editor Python scripts) and tell me exactly what to do in the editor.'));
+  }
+  async function ueLiveCheck(api, ctx) {
+    const list = await ide.acp.mcp(ctx.folder);
+    if (!list.length) return api.flash('This project has no local tool server in its .mcp.json.', true);
+    const up = list.filter((s) => s.up);
+    api.flash(up.length ? `Unreal is connected (${up.map((s) => s.name).join(', ')}). Claude and ChatGPT can now build in the editor.` : 'Unreal is not answering. Open this project in the Unreal Editor (preset tools: Open project in Unreal Editor) and wait until it has loaded.', !up.length);
+  }
+  // Turns on Unreal's own AI link for this project: enables the plugins, starts its server with the editor, and writes .mcp.json.
+  async function ueLiveSetup(api, ctx) {
+    const i = ctx.info || {};
+    if (!i.livePlugin) return api.flash('This Unreal Engine version does not include the AI link (it arrived in Unreal Engine 5.8). Install 5.8 or newer and switch the project to it.', true);
+    if (!(await api.confirm('Turn on live Unreal control for this project?', 'This enables Unreal\'s Model Context Protocol and Editor Toolset plugins in the .uproject file, makes the editor start its tool server on this PC (127.0.0.1, port 8000), and adds a .mcp.json file. Close the Unreal Editor first if this project is open.'))) return;
+    let json;
+    try { json = JSON.parse((await api.read(i.uproject)).replace(/^\uFEFF/, '')); } catch { return api.flash('Could not read the .uproject file.', true); }
+    json.Plugins = json.Plugins || [];
+    for (const name of ['ModelContextProtocol', 'EditorToolset', 'AllToolsets', 'PythonScriptPlugin']) { const p = json.Plugins.find((x) => x.Name === name); if (p) p.Enabled = true; else json.Plugins.push({ Name: name, Enabled: true }); }
+    await api.write(i.uproject, JSON.stringify(json, null, '\t') + '\n');
+    const ini = J(ctx.folder, 'Config', 'DefaultEditorPerProjectUserSettings.ini');
+    let cur = ''; try { cur = await api.read(ini); } catch {}
+    if (!/ModelContextProtocolSettings/.test(cur)) await api.write(ini, (cur ? cur.replace(/\s*$/, '\n\n') : '') + '[/Script/ModelContextProtocolEngine.ModelContextProtocolSettings]\nbAutoStartServer=True\nServerPortNumber=8000\nServerUrlPath=/mcp\nbEnableToolSearch=True\n');
+    await api.write(J(ctx.folder, '.mcp.json'), JSON.stringify({ mcpServers: { 'unreal-mcp': { type: 'http', url: 'http://127.0.0.1:8000/mcp' } } }, null, 2) + '\n');
+    api.flash('Live Unreal control is on. Open the project in the Unreal Editor, then ask Claude or ChatGPT to build something.');
+    if (api.refreshPreset) api.refreshPreset();
+  }
 
   // ================= Blender =================
   const BL_ADDON = (id, title) => `bl_info = {

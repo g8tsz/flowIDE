@@ -6,6 +6,24 @@ const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
+
+// Tool servers listed in the project's .mcp.json (the standard file Unreal's own MCP plugin writes).
+// Only servers on this PC are used, and only while they answer, so a closed editor never breaks a chat.
+function localMcp(root) {
+  let conf = null;
+  try { conf = JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { return Promise.resolve([]); }
+  const list = [];
+  for (const [name, s] of Object.entries((conf && conf.mcpServers) || {})) {
+    const m = /^http:\/\/(127\.0\.0\.1|localhost)(?::(\d+))?(\/[^\s]*)?$/i.exec(String((s && s.url) || ''));
+    if (m && /^[\w .-]{1,60}$/.test(name)) list.push({ name, url: s.url, host: '127.0.0.1', port: Number(m[2] || 80) });
+  }
+  return Promise.all(list.map((s) => new Promise((resolve) => {
+    const sock = net.connect({ host: s.host, port: s.port });
+    const done = (up) => { try { sock.destroy(); } catch {} resolve({ name: s.name, url: s.url, up }); };
+    sock.setTimeout(700, () => done(false)); sock.once('connect', () => done(true)); sock.once('error', () => done(false));
+  })));
+}
 
 // Real Node when it is installed (the Codex adapter needs it); otherwise Electron acting as Node.
 function nodeExe() {
@@ -199,6 +217,7 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
     if (opt) { a.modelVia = 'config'; a.modelList = { list: opt.options.map((x) => ({ id: x.value, name: x.name || x.value, desc: x.description || '' })), current: opt.currentValue || '' }; return; }
     if (m && Array.isArray(m.availableModels) && m.availableModels.length) a.modelList = { list: m.availableModels.map((x) => ({ id: x.modelId, name: x.name || x.modelId, desc: x.description || '' })), current: m.currentModelId || '' };
   }
+  ipcMain.handle('acp:mcp', (_e, cwd) => (cwd && fs.existsSync(cwd) ? localMcp(cwd) : []));
   ipcMain.handle('acp:models', async (_e, key) => {
     try {
       const { a } = await ready(key);
@@ -211,10 +230,12 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
     let a;
     try { ({ a } = await ready(key)); } catch (e) { emit(stream, { error: e.message, done: true }); return false; }
     const root = cwd && fs.existsSync(cwd) ? cwd : os.homedir();
-    const sk = chatId + '|' + root;
+    const tools = (await localMcp(root)).filter((s) => s.up);
+    // A chat gets a fresh session when a tool server appears or goes away, so the agent always sees what is really there.
+    const sk = chatId + '|' + root + '|' + tools.map((s) => s.name + '=' + s.url).join(',');
     let sessionId = a.sessions.get(sk);
     if (!sessionId) {
-      const s = await call(a, 'session/new', { cwd: root, mcpServers: [] }, 60000);
+      const s = await call(a, 'session/new', { cwd: root, mcpServers: tools.map((t) => ({ type: 'http', name: t.name, url: t.url, headers: [] })) }, 60000);
       if (s.error) { emit(stream, authError(s.error) ? { needLogin: true, error: `You are not signed in to ${def.name}. Open Settings and press Connect under Accounts.`, done: true } : { error: `${def.name}: ${s.error.message || 'could not start a session'}`, done: true }); return false; }
       sessionId = s.result.sessionId;
       a.sessions.set(sk, sessionId);
