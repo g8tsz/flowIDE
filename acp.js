@@ -134,7 +134,7 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
       const u = p.update || {};
       if (!stream) return;
       if (u.sessionUpdate === 'agent_message_chunk' && u.content && u.content.type === 'text') emit(stream, { text: u.content.text });
-      else if (u.sessionUpdate === 'tool_call') emit(stream, { tool: { id: u.toolCallId, title: u.title || u.kind || 'Working', kind: u.kind || '', status: u.status || 'pending', files: (u.locations || []).map((l) => l.path).filter(Boolean) } });
+      else if (u.sessionUpdate === 'tool_call') emit(stream, { tool: { id: u.toolCallId, title: u.title || u.kind || 'Working', kind: u.kind || '', status: u.status || 'pending', files: (u.locations || []).map((l) => l.path).filter(Boolean), cmd: (u.rawInput && typeof u.rawInput.command === 'string' && u.rawInput.command) || '', desc: (u.rawInput && typeof u.rawInput.description === 'string' && u.rawInput.description) || '' } });
       else if (u.sessionUpdate === 'tool_call_update') emit(stream, { tool: { id: u.toolCallId, title: u.title || '', status: u.status || '', update: true } });
       else if (u.sessionUpdate === 'usage_update' || u.usage) emit(stream, { usage: u.usage || u });
       return;
@@ -145,7 +145,8 @@ module.exports = function registerAcp(ipcMain, send, opts = {}) {
       a.perms.set(pid, (optionId) => reply({ outcome: optionId ? { outcome: 'selected', optionId } : { outcome: 'cancelled' } }));
       const tc = p.toolCall || {};
       const detail = tc.rawInput && (tc.rawInput.command || tc.rawInput.file_path || tc.rawInput.path) ? String(tc.rawInput.command || tc.rawInput.file_path || tc.rawInput.path) : '';
-      return emit(stream, { permission: { id: pid, title: tc.title || 'Allow this action?', detail, options: (p.options || []).map((o) => ({ id: o.optionId, name: o.name, kind: o.kind })) } });
+      const ri = tc.rawInput || {};
+      return emit(stream, { permission: { id: pid, title: tc.title || 'Allow this action?', detail, kind: tc.kind || '', cmd: typeof ri.command === 'string' ? ri.command : '', desc: typeof ri.description === 'string' ? ri.description : '', options: (p.options || []).map((o) => ({ id: o.optionId, name: o.name, kind: o.kind })) } });
     }
     const root = a.roots && a.roots.get(p.sessionId);
     if (m.method === 'fs/read_text_file') {

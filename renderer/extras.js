@@ -780,7 +780,65 @@ async function askAgent(key, text, imgs = [], agentMode) {
   const ok = await ide.acp.prompt(stream, key, s ? s.id : 'chat', state.folder, text, imgs.map((i) => ({ b64: i.b64, type: i.type })), mode, agentModelId(key, s));
   return ok ? '' : `${site.name}: could not start`;
 }
-function agentCard(run, text, detail) { const m = nexusMsg('step', text, SITES[run.key].name); if (detail) m.append(el('div', 'cmd', detail)); return m; }
+// ----- step and permission cards: say in plain words what is about to happen; the exact command is one click away -----
+function plainAction(kind, title, cmd) {
+  const t = String(title || '');
+  const tool = /^([\w .-]+): (\w+)$/.exec(t);
+  if (tool && !cmd) return /unreal/i.test(tool[1]) ? 'Use an Unreal Editor tool' : 'Use a tool from ' + tool[1];
+  if (cmd || kind === 'execute') return 'Run a command on this PC';
+  const names = { edit: 'Change a file', delete: 'Delete a file', move: 'Move or rename a file', read: 'Read a file', search: 'Search the project', fetch: 'Open a web address', think: 'Thinking it through' };
+  if (names[kind]) return names[kind];
+  return t.length > 110 ? t.slice(0, 110) + '…' : t;
+}
+// A quick description from the shape of the command, shown at once.
+function guessCommand(cmd) {
+  const c = String(cmd), parts = [];
+  const host = (c.match(/https?:\/\/([^\s\/"']+)/) || [])[1];
+  const local = host && /^(127\.0\.0\.1|localhost)(:|$)/.test(host);
+  if (/\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b/i.test(c)) parts.push(host ? (local ? 'Talks to a program running on this PC (' + host + ')' + (/:8000\/mcp/.test(c) ? ', which is the Unreal Editor\'s AI link' : '') : 'Sends a request over the internet to ' + host) : 'Sends a web request');
+  if (/\b(rm|del|rmdir|Remove-Item|rd)\b/i.test(c)) parts.push('Deletes files or folders');
+  if (/\b(npm|pnpm|yarn)\s+(i|install|add)\b|\bpip3?\s+install\b|\bwinget\s+install\b/i.test(c)) parts.push('Downloads and installs software packages');
+  if (/\bgit\s+(push|pull|fetch|clone)\b/i.test(c)) parts.push('Exchanges code with GitHub or another Git server');
+  else if (/\bgit\b/i.test(c)) parts.push('Runs a Git command in the project');
+  if (/\b(Set-Content|Out-File|Add-Content|New-Item|mkdir|Copy-Item|Move-Item|cp|mv)\b|[^-]>\s*[\w.$"']/i.test(c)) parts.push('Creates or changes files');
+  if (/\b(Stop-Process|taskkill|kill)\b/i.test(c)) parts.push('Stops a running program');
+  if (/\b(Start-Process|start)\b/i.test(c)) parts.push('Starts a program');
+  if (!parts.length && /\b(Get-\w+|ls|dir|cat|type|findstr|Select-String|grep|rg|where|which|echo|pwd|head|tail|Test-Path)\b/i.test(c)) parts.push('Looks up information (files, folders or running programs) without changing anything');
+  if (!parts.length) parts.push('Runs: ' + (c.trim().split(/\s+/)[0] || 'a command').replace(/^[&"']+|["']+$/g, '').split(/[\\/]/).pop());
+  return parts.join('. ') + '.';
+}
+const explainCache = new Map();
+// A fuller one-sentence explanation from the local model (free, on this PC), when it is running.
+async function explainCommand(cmd, into) {
+  const st = state.nexus.status || {}, model = $('#nexusModel').value;
+  if (state.noPersist || !st.ollama || !model || !st.models || !st.models.length) return;
+  const key = cmd.slice(0, 4000);
+  try {
+    if (!explainCache.has(key)) explainCache.set(key, ide.agent.complete(model, [
+      { role: 'system', content: 'You explain shell commands to someone who does not program. Reply with ONE or TWO short plain-English sentences saying what the command does and what it reads, changes, deletes, downloads or sends over the network. Say clearly if it changes or deletes anything, or if it only looks. No code, no quoting the command, no preamble, no advice.' },
+      { role: 'user', content: key },
+    ]).then((r) => (r && !r.error && r.text ? r.text.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, ' ').slice(0, 420) : '')));
+    const t = await explainCache.get(key);
+    if (t && into.isConnected) into.textContent = t;
+  } catch {}
+}
+function agentCard(run, text, detail, info = {}) {
+  const cmd = info.cmd || (info.kind === 'execute' ? String(text || '') : '');
+  const head = plainAction(info.kind, text, cmd);
+  const m = nexusMsg('step', head, SITES[run.key].name);
+  if (cmd) {
+    const why = el('div', 'why', info.desc ? info.desc.replace(/\.?$/, '.') + ' ' + guessCommand(cmd) : guessCommand(cmd));
+    m.append(why);
+    if (!info.desc) explainCommand(cmd, why);
+    const d = document.createElement('details'); d.className = 'raw';
+    d.append(el('summary', '', 'Show the exact command'), el('div', 'cmd', cmd));
+    m.append(d);
+  } else {
+    if (head !== text && text) m.append(el('div', 'why', String(text).length > 200 ? String(text).slice(0, 200) + '…' : String(text)));
+    if (detail) m.append(el('div', 'cmd', detail));
+  }
+  return m;
+}
 ide.acp.onEvent((stream, part) => {
   const run = state.acpRuns.get(stream);
   if (!run) return;
@@ -793,18 +851,20 @@ ide.acp.onEvent((stream, part) => {
   if (part.tool && here) {
     const t = part.tool;
     let card = run.tools.get(t.id);
-    if (!card && t.title) { card = agentCard(run, t.title, (t.files || []).map((f) => (run.folder && f.startsWith(run.folder) ? ide.relative(run.folder, f) : f)).join(', ')); run.tools.set(t.id, card); }
+    if (!card && t.title) { card = agentCard(run, t.title, (t.files || []).map((f) => (run.folder && f.startsWith(run.folder) ? ide.relative(run.folder, f) : f)).join(', '), { kind: t.kind, cmd: t.cmd, desc: t.desc }); run.tools.set(t.id, card); }
     if (card && t.update && (t.status === 'completed' || t.status === 'failed')) card.classList.add(t.status === 'failed' ? 'err' : 'ok');
     // The answer keeps streaming below the steps it took.
     if (run.text.trim()) { clearTimeout(run.paint); run.paint = 0; setMsg(run.node, run.text); run.done = (run.done || '') + run.text + '\n\n'; run.text = ''; run.node = nexusMsg('bot', '…', site.name); }
   }
   if (part.permission && here) {
     const p = part.permission;
-    const card = agentCard(run, p.title, p.detail);
+    const card = agentCard(run, p.title, p.cmd ? '' : p.detail, { kind: p.kind, cmd: p.cmd, desc: p.desc });
+    card.classList.add('ask');
     const acts = el('div', 'acts');
     const answer = (id, label) => { ide.acp.permission(p.id, id); acts.replaceChildren(el('span', '', label)); };
     for (const o of p.options) {
-      const b = el('button', /allow/.test(o.kind) ? 'yes' : '', o.name);
+      const plain = { allow_once: 'Allow once', allow_always: 'Always allow this', reject_once: 'Don\'t allow', reject_always: 'Never allow this' }[o.kind];
+      const b = el('button', /allow/.test(o.kind) ? 'yes' : '', plain || o.name); b.title = o.name;
       b.addEventListener('click', () => answer(o.id, o.name));
       acts.append(b);
     }

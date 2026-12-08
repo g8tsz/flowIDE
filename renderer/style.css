@@ -354,3 +354,11 @@ body.dragging { cursor: col-resize; }
 #menu { max-height: calc(100vh - 24px); overflow-y: auto; }
 
 .gh-done { color: #3fb950; font-weight: 600; margin: 2px 0 6px; }
+
+/* plain-words step and permission cards */
+.msg.step .why { color: var(--text-hi); font-size: 12.5px; line-height: 1.45; margin-top: 3px; }
+.msg.step.ask { border-color: #4a4a4a; background: #141414; }
+.msg.step details.raw { margin-top: 6px; }
+.msg.step details.raw summary { cursor: pointer; color: var(--muted); font-size: 11.5px; user-select: none; }
+.msg.step details.raw summary:hover { color: var(--text-hi); }
+.msg.step details.raw .cmd { max-height: 180px; overflow: auto; }
