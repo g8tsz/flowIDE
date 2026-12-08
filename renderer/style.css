@@ -352,3 +352,5 @@ body.dragging { cursor: col-resize; }
 
 /* long menus (the model list) scroll instead of running off the window */
 #menu { max-height: calc(100vh - 24px); overflow-y: auto; }
+
+.gh-done { color: #3fb950; font-weight: 600; margin: 2px 0 6px; }

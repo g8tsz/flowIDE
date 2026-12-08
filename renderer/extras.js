@@ -494,7 +494,7 @@ const SET_TABS = {
     {
       const gh = await ide.github.status().catch(() => ({ git: false, accounts: [] }));
       const ctl = []; let desc;
-      const signIn = (label, cls) => { const b = el('button', cls, label); b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Waiting for the sign-in in your browser…'; const r = await ide.github.login(); flash(r.ok ? 'GitHub is connected as ' + r.accounts.join(', ') + '.' : 'The GitHub sign-in did not finish' + (r.err ? ': ' + r.err.split('\n').pop() : '.'), !r.ok); if ($('#settings') && !$('#settings').hidden) renderSettings(); }); return b; };
+      const signIn = (label, cls) => { const b = el('button', cls, label); b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Waiting for the sign-in in your browser…'; const d0 = b.closest('.set-row') && b.closest('.set-row').querySelector('.set-desc'); if (d0) d0.textContent = 'Finish the sign-in in your browser. The browser page may go blank at the end: that is normal. This window will tell you when it is done.'; const r = await ide.github.login(); if (r.ok) state.ghJust = Date.now(); flash(r.ok ? 'GitHub is connected as ' + r.accounts.join(', ') + '. You can close the browser tab.' : 'The GitHub sign-in did not finish' + (r.err ? ': ' + r.err.split('\n').pop() : '.'), !r.ok); if ($('#settings') && !$('#settings').hidden) renderSettings(); }); return b; };
       if (!gh.git) desc = 'Git is not installed on this PC. Install Git for Windows from git-scm.com, restart FlowIDE, then sign in here.';
       else if (gh.accounts.length) {
         desc = `Signed in as ${gh.accounts.join(', ')}. Upload, Download and Clone in the Git panel use this account. The sign-in is kept by Git on this PC; this app never sees your password.`;
@@ -502,7 +502,9 @@ const SET_TABS = {
         for (const acc of gh.accounts) { const out = el('button', 'ghost small', gh.accounts.length > 1 ? 'Sign out ' + acc : 'Sign out'); out.addEventListener('click', async () => { out.disabled = true; await ide.github.logout(acc); renderSettings(); }); ctl.push(out); }
         ctl.push(signIn('Add account', 'ghost small'));
       } else { desc = 'Not connected. Sign in opens GitHub in your normal web browser. You approve it there once, and Upload, Download and Clone work from then on. You never type a password into this app.'; ctl.push(signIn('Sign in to GitHub', 'primary')); }
-      pane.append(setRow('GitHub', desc, ctl));
+      const ghRow = setRow('GitHub', desc, ctl);
+      if (gh.accounts.length && state.ghJust && Date.now() - state.ghJust < 120000) { const ok = el('div', 'gh-done', '✓ GitHub is connected as ' + gh.accounts.join(', ') + '. The sign-in is finished: you can close the browser tab.'); const d1 = ghRow.querySelector('.set-desc'); if (d1) d1.before(ok); else ghRow.append(ok); }
+      pane.append(ghRow);
     }
     pane.append(el('h3', '', 'Model server'),
       setRow('Server address', 'Where the local-model server runs. Leave empty for this PC. To use your own server or VPS, put its address here (a machine running Ollama, or a proxy in front of one).', setInput(d.server, 'http://127.0.0.1:11434', async (v, i) => {

@@ -239,7 +239,9 @@ function registerGit() {
     resolve({ ok: !err, out: stdout || '', err: (stderr || '').trim() || (err ? err.message : '') })));
   const ghAccounts = async () => { const r = await gcm(['list'], 20000); return { git: r.ok || !/ENOENT|not recognized|is not a git command/i.test(r.err), accounts: r.ok ? r.out.split(/\r?\n/).map((x) => x.trim()).filter((x) => /^[\w.-]+$/.test(x)) : [], err: r.ok ? '' : r.err }; };
   ipcMain.handle('github:status', ghAccounts);
-  ipcMain.handle('github:login', async () => { const r = await gcm(['login', '--browser'], 300000); const st = await ghAccounts(); return { ...st, ok: r.ok && st.accounts.length > 0, err: r.ok ? '' : r.err }; });
+  ipcMain.handle('github:login', async () => { const r = await gcm(['login', '--browser'], 300000); const st = await ghAccounts();
+    // Bring FlowIDE back in front of the browser so the result is seen.
+    try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); win.flashFrame(true); setTimeout(() => { try { win.flashFrame(false); } catch {} }, 3000); } } catch {} return { ...st, ok: r.ok && st.accounts.length > 0, err: r.ok ? '' : r.err }; });
   ipcMain.handle('github:logout', async (_e, account) => { if (!/^[\w.-]+$/.test(String(account || ''))) return ghAccounts(); await gcm(['logout', String(account)], 20000); return ghAccounts(); });
   ipcMain.handle('git:clone', async (_e, url) => {
     url = String(url || '').trim();
